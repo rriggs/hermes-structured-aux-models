@@ -33,9 +33,9 @@ DEFAULT_APP_TITLE = "hermes-structured-aux"
 # an exact id with plugins.entries.<PLUGIN_ID>.settings.decision_model.
 DEFAULT_MODEL = "~typesafe/jev-latest"
 CREDENTIAL_ENV_VAR = "OPENROUTER_API_KEY"
-# Hermes' own credential store key for OpenRouter, used as the last-resort credential
-# source (see ``_pool_api_key``). A default, not a fixture: an install whose OpenRouter key
-# is stored under a different provider name sets ``credential_pool_provider``.
+# Hermes' own credential store key, the PRIMARY credential source (see ``_pool_api_key``).
+# A default, not a fixture: an install whose OpenRouter key is stored under a different
+# provider name sets ``credential_pool_provider``.
 DEFAULT_POOL_PROVIDER = "openrouter"
 
 # Task -> the model id suffix an operator writes into auxiliary.<task>.model.
@@ -237,11 +237,12 @@ def _pool_api_key() -> str:
     """The OpenRouter key Hermes itself uses, from the active profile's credential pool.
 
     An operator who already ran ``hermes auth add openrouter`` has the credential in Hermes'
-    store, and that is the same key the rest of Hermes bills; reading it here keeps one source
-    of truth instead of duplicating the secret into ``.env``. The provider key is
-    ``credential_pool_provider``. Wrapped so an unresolvable pool degrades to "no credential"
-    — the decision client then raises and Hermes falls back to the operator's real auxiliary
-    provider.
+    store, and that is the same key the rest of Hermes bills. Reading the pool first also lets
+    an operator point ``credential_pool_provider`` at a provider entry holding a dedicated
+    key for this plugin: a general-purpose ``OPENROUTER_API_KEY`` in ``.env`` does not shadow
+    it. The provider key is ``credential_pool_provider``. Wrapped so an unresolvable pool
+    degrades to "no credential" — the decision client then raises and Hermes falls back to
+    the operator's real auxiliary provider.
     """
     try:
         from agent.credential_pool import load_pool
@@ -255,10 +256,17 @@ def _pool_api_key() -> str:
 
 
 def api_key() -> str:
-    """The OpenRouter credential, from the process environment, the profile ``.env``, then
-    Hermes' own credential pool for the provider."""
+    """The OpenRouter credential, from Hermes' own credential pool for the provider first,
+    then the process environment, then the profile ``.env``.
+
+    Pool-first is deliberate: ``credential_pool_provider`` names the credential this plugin
+    is meant to bill, and the pool is where Hermes keeps the per-provider key an operator
+    explicitly configured for it. A profile that also carries a general-purpose
+    ``OPENROUTER_API_KEY`` in ``.env`` (for chat, fallbacks, or other plugins) must not
+    silently override that choice.
+    """
     return (
-        (os.getenv(CREDENTIAL_ENV_VAR) or "").strip()
+        _pool_api_key()
+        or (os.getenv(CREDENTIAL_ENV_VAR) or "").strip()
         or _dotenv_value(CREDENTIAL_ENV_VAR)
-        or _pool_api_key()
     )

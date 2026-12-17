@@ -200,16 +200,17 @@ mid-conversation.
 
 Only the OpenRouter credential is used. It is resolved in this order:
 
-1. `OPENROUTER_API_KEY` in the process environment;
-2. `OPENROUTER_API_KEY` in the active profile's `.env`;
-3. Hermes' own credential entry (`agent.credential_pool.load_pool`) for the provider named by
-   `credential_pool_provider` — `openrouter` unless you say otherwise.
+1. Hermes' own credential entry (`agent.credential_pool.load_pool`) for the provider named by
+   `credential_pool_provider` — `openrouter` unless you say otherwise;
+2. `OPENROUTER_API_KEY` in the process environment;
+3. `OPENROUTER_API_KEY` in the active profile's `.env`.
 
-Step 3 exists so an operator who already ran `hermes auth add openrouter` needs no duplicate
-secret: the plugin bills the same key as the rest of Hermes. That lookup is keyed on the provider
-name, so an install holding the OpenRouter key under a different name sets
-`credential_pool_provider` to it; otherwise the lookup finds nothing and looks exactly like "no
-credential configured". If none of the three resolves, the
+The credential pool is primary so an operator who already ran `hermes auth add openrouter` needs
+no duplicate secret, the plugin bills the same key as the rest of Hermes, and a general-purpose
+`OPENROUTER_API_KEY` in `.env` cannot silently shadow the credential this plugin is meant to use.
+The pool lookup is keyed on the provider name, so an install holding the credential under a
+different name sets `credential_pool_provider` to it; otherwise the lookup finds nothing and the
+lookup falls through to the environment sources. If none of the three resolves, the
 provider reports "no OpenRouter credential is configured" and Hermes falls back to your real
 auxiliary provider — a missing key is never fatal. No other credential is required, and none is
 forwarded anywhere except the OpenRouter decisions endpoint.
@@ -225,7 +226,7 @@ Optional, under `plugins.entries.hermes-structured-aux-models.settings`:
 | `decision_base_url` | `https://openrouter.ai` | must be HTTPS |
 | `app_referer` | `https://trajectoire.ai` | OpenRouter `HTTP-Referer`. The app's primary attribution identifier. |
 | `app_title` | `hermes-structured-aux` | OpenRouter `X-OpenRouter-Title`. The app's display name in rankings. |
-| `credential_pool_provider` | `openrouter` | provider key whose Hermes credential-pool entry supplies the decision credential, when `OPENROUTER_API_KEY` is not set in the environment or the profile `.env` |
+| `credential_pool_provider` | `openrouter` | provider key whose Hermes credential-pool entry supplies the decision credential (primary source; `OPENROUTER_API_KEY` in the environment or profile `.env` is the fallback) |
 | `timeout_seconds` | `15.0` | per decision request |
 | `decision_max_attempts` | `3` | total attempts for one decision request, first try included; a transient failure is retried, a payload/credential/contract failure is not |
 | `decision_retry_backoff_seconds` | `0.5` | base delay before a retry; doubles per attempt (0.5 s, then 1.0 s) |

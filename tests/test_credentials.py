@@ -62,14 +62,26 @@ def test_pool_key_is_used_when_env_and_dotenv_are_empty(fake_pool):
     assert config.api_key() == "pool-key-123"
 
 
-def test_process_env_wins_over_the_pool(fake_pool, monkeypatch):
+def test_pool_key_wins_over_process_env(fake_pool, monkeypatch):
     fake_pool(api_key="pool-key-123")
+    monkeypatch.setenv(config.CREDENTIAL_ENV_VAR, "env-key")
+    assert config.api_key() == "pool-key-123"
+
+
+def test_pool_key_wins_over_profile_dotenv(fake_pool, monkeypatch):
+    fake_pool(api_key="pool-key-123")
+    monkeypatch.setattr(config, "_dotenv_value", lambda name: "dotenv-key")
+    assert config.api_key() == "pool-key-123"
+
+
+def test_process_env_is_used_when_the_pool_is_empty(fake_pool, monkeypatch):
+    fake_pool(has_credentials=False)
     monkeypatch.setenv(config.CREDENTIAL_ENV_VAR, "env-key")
     assert config.api_key() == "env-key"
 
 
-def test_profile_dotenv_wins_over_the_pool(fake_pool, monkeypatch):
-    fake_pool(api_key="pool-key-123")
+def test_profile_dotenv_is_used_when_the_pool_is_empty(fake_pool, monkeypatch):
+    fake_pool(has_credentials=False)
     monkeypatch.setattr(config, "_dotenv_value", lambda name: "dotenv-key")
     assert config.api_key() == "dotenv-key"
 
